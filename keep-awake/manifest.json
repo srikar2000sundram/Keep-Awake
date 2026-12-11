@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Keep Screen Awake",
+  "version": "1.0",
+  "description": "Click the icon to keep the screen on. Click again to turn it off.",
+  "permissions": ["power", "storage"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Keep screen awake: click to toggle" }
+}
