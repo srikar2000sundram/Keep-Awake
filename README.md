@@ -14,7 +14,7 @@ The same idea comes in three forms. Pick **one**.
 
 - **Lock your screen when you step away** (`Windows + L`). A PC that is kept awake may not lock itself.
 - **On a work computer, follow your IT policy.** These tools use standard Windows and browser features. They do not get around an enforced screen lock, and you should not try to.
-- **The PowerShell script also nudges the mouse.** While you are idle it moves the pointer 1 pixel and back (every 30 s) so apps such as Microsoft Teams are less likely to show you as Away. Add `-NoMouse` to turn that off. The extension and API only block sleep. Nothing here presses keys, plays video or controls what is on screen.
+- **The PowerShell script also nudges the mouse.** While you are idle it moves the pointer 1 pixel and back (every 30 s) so apps such as Microsoft Teams are less likely to show you as Away. Use `stop mouse` / `start mouse` to control it separately. The extension and API only block sleep. Nothing here presses keys, plays video or controls what is on screen.
 - **It does not control what is on screen.** It will not play, resume or advance videos.
 - Closing the lid, choosing **Sleep** yourself or a flat battery will still put the PC to sleep.
 
@@ -45,24 +45,29 @@ cd Keep-Awake
 Starts a hidden PowerShell process that holds a keep-awake request until you stop it.
 
 ```powershell
-.\keep-awake.ps1 start     # turn on (keep-awake + mouse nudge)
-.\keep-awake.ps1 start -NoMouse                # keep-awake only
-.\keep-awake.ps1 start -IntervalSeconds 60     # nudge interval (default 30)
-.\keep-awake.ps1 status    # prints ON or OFF
-.\keep-awake.ps1 stop      # turn off
-.\keep-awake.ps1 autostart     # also start it at every Windows sign-in
-.\keep-awake.ps1 noautostart   # stop starting it at sign-in
+.\keep-awake.ps1 start              # turn on both (keep-awake + mouse nudge)
+.\keep-awake.ps1 stop               # turn off both
+.\keep-awake.ps1 status             # Keep-awake: ON/OFF, Move-mouse: ON/OFF
+
+.\keep-awake.ps1 start awake        # only block sleep
+.\keep-awake.ps1 stop awake
+.\keep-awake.ps1 start mouse        # only nudge the mouse
+.\keep-awake.ps1 stop mouse
+.\keep-awake.ps1 start -IntervalSeconds 60   # nudge interval (default 30)
+
+.\keep-awake.ps1 autostart          # start both at every Windows sign-in
+.\keep-awake.ps1 noautostart        # stop doing that
 ```
 
 Running it with no argument is the same as `status`.
 
 | Command | Possible output |
 |---|---|
-| `start` | `Keep-awake ON`, `Already on` or `Failed to start` |
-| `status` | `ON` or `OFF` |
-| `stop` | `Keep-awake OFF` |
+| `start` | `Keep-awake: ON`, `Move-mouse: ON`, `already on` or `failed to start` (one line per target) |
+| `status` | `Keep-awake: ON/OFF`, `Move-mouse: ON/OFF` |
+| `stop` | `Keep-awake: OFF`, `Move-mouse: OFF` |
 
-You can close the terminal after `start`; the background process keeps running. It ends when you run `stop`, sign out or restart. Its process ID is stored in `%TEMP%\keep-awake.pid`.
+You can close the terminal after `start`; the background process keeps running. It ends when you run `stop`, sign out or restart. Process IDs are stored in `%TEMP%\keep-awake.pid` and `%TEMP%\move-mouse.pid`.
 
 ### Start at sign-in
 

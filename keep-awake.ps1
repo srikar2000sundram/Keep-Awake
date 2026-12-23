@@ -1,30 +1,48 @@
-param([ValidateSet('start','stop','status','run','autostart','noautostart')][string]$Action = 'status', [switch]$NoMouse, [int]$IntervalSeconds = 30)
+# Usage: .\keep-awake.ps1 <start|stop|status> [both|awake|mouse]     (target defaults to both)
+#        .\keep-awake.ps1 <autostart|noautostart>
+#   awake = block sleep / screen off      mouse = nudge pointer 1 px while idle
+param(
+    [ValidateSet('start','stop','status','run','autostart','noautostart')][string]$Action = 'status',
+    [ValidateSet('both','awake','mouse')][string]$Target = 'both',
+    [int]$IntervalSeconds = 30
+)
 
-$pidFile = Join-Path $env:TEMP 'keep-awake.pid'
 $localDir = Join-Path $env:LOCALAPPDATA 'KeepAwake'
 $shortcut = Join-Path ([Environment]::GetFolderPath('Startup')) 'Keep Awake.lnk'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $runName = 'KeepAwake'
-$proc = $null
-if (Test-Path $pidFile) {
-    $proc = Get-Process -Id (Get-Content $pidFile) -ErrorAction SilentlyContinue |
-        Where-Object ProcessName -eq 'powershell'
+$pidFiles = @{ awake = (Join-Path $env:TEMP 'keep-awake.pid'); mouse = (Join-Path $env:TEMP 'move-mouse.pid') }
+$labels = @{ awake = 'Keep-awake'; mouse = 'Move-mouse' }
+$targets = if ($Target -eq 'both') { @('awake', 'mouse') } else { @($Target) }
+
+function Get-Running($name) {
+    if (Test-Path $pidFiles[$name]) {
+        Get-Process -Id (Get-Content $pidFiles[$name]) -ErrorAction SilentlyContinue |
+            Where-Object ProcessName -eq 'powershell'
+    }
 }
 
 switch ($Action) {
     'start' {
-        if ($proc) { 'Already on'; break }
-        $p = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList "-NoProfile -File `"$PSCommandPath`" run -IntervalSeconds $IntervalSeconds$(if ($NoMouse) { ' -NoMouse' })"
-        Set-Content $pidFile $p.Id
-        Start-Sleep -Seconds 2
-        if ($p.HasExited) { 'Failed to start' } else { $(if ($NoMouse) { 'Keep-awake ON' } else { 'Keep-awake + mouse nudge ON' }) }
+        foreach ($t in $targets) {
+            if (Get-Running $t) { "$($labels[$t]): already on"; continue }
+            $p = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList "-NoProfile -File `"$PSCommandPath`" run $t -IntervalSeconds $IntervalSeconds"
+            Set-Content $pidFiles[$t] $p.Id
+            Start-Sleep -Seconds 2
+            if ($p.HasExited) { "$($labels[$t]): failed to start" } else { "$($labels[$t]): ON" }
+        }
     }
     'stop' {
-        if ($proc) { $proc | Stop-Process -Force }
-        Remove-Item $pidFile -ErrorAction SilentlyContinue
-        'Keep-awake OFF'
+        foreach ($t in $targets) {
+            $r = Get-Running $t
+            if ($r) { $r | Stop-Process -Force }
+            Remove-Item $pidFiles[$t] -ErrorAction SilentlyContinue
+            "$($labels[$t]): OFF"
+        }
     }
-    'status' { if ($proc) { 'ON' } else { 'OFF' } }
+    'status' {
+        foreach ($t in $targets) { "$($labels[$t]): $(if (Get-Running $t) { 'ON' } else { 'OFF' })" }
+    }
     'autostart' {
         # Start at every sign-in via a Startup-folder shortcut, using a local copy of this script
         # (synced folders such as OneDrive may not be ready at sign-in).
@@ -45,36 +63,39 @@ switch ($Action) {
         'Autostart at sign-in DISABLED'
     }
     'run' {
-        Set-Content $pidFile $PID
-        $api = Add-Type -Name Power -Namespace KeepAwake -PassThru -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);'
-        # ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED
-        [void]$api::SetThreadExecutionState([uint32]2147483651)
-        if (-not $NoMouse) {
+        # Internal: runs inside the hidden process. $Target is awake or mouse here.
+        Set-Content $pidFiles[$Target] $PID
+        if ($Target -eq 'awake') {
+            $api = Add-Type -Name Power -Namespace KeepAwake -PassThru -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);'
+            # ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED
+            [void]$api::SetThreadExecutionState([uint32]2147483651)
+            while ($true) { Start-Sleep -Seconds 60 }
+        } else {
             Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public static class MouseNudge {
-    [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
-    [StructLayout(LayoutKind.Sequential)] struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
-    [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
-    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
-    [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO i);
-    public static double IdleSeconds() {
-        var i = new LASTINPUTINFO(); i.cbSize = (uint)Marshal.SizeOf(i);
-        GetLastInputInfo(ref i);
-        return ((uint)Environment.TickCount - i.dwTime) / 1000.0;
-    }
-    public static void Nudge() {
-        POINT p; GetCursorPos(out p);
-        SetCursorPos(p.X + 1, p.Y);
-        SetCursorPos(p.X, p.Y);
-    }
-}
+            using System;
+            using System.Runtime.InteropServices;
+            public static class MouseNudge {
+                [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+                [StructLayout(LayoutKind.Sequential)] struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
+                [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
+                [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+                [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO i);
+                public static double IdleSeconds() {
+                    var i = new LASTINPUTINFO(); i.cbSize = (uint)Marshal.SizeOf(i);
+                    GetLastInputInfo(ref i);
+                    return ((uint)Environment.TickCount - i.dwTime) / 1000.0;
+                }
+                public static void Nudge() {
+                    POINT p; GetCursorPos(out p);
+                    SetCursorPos(p.X + 1, p.Y);
+                    SetCursorPos(p.X, p.Y);
+                }
+            }
 '@
-        }
-        while ($true) {
-            Start-Sleep -Seconds $IntervalSeconds
-            if (-not $NoMouse -and [MouseNudge]::IdleSeconds() -ge $IntervalSeconds) { [MouseNudge]::Nudge() }
+            while ($true) {
+                Start-Sleep -Seconds $IntervalSeconds
+                if ([MouseNudge]::IdleSeconds() -ge $IntervalSeconds) { [MouseNudge]::Nudge() }
+            }
         }
     }
 }
