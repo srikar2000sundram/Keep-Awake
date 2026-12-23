@@ -1,4 +1,4 @@
-param([ValidateSet('start','stop','status','run','autostart','noautostart')][string]$Action = 'status')
+param([ValidateSet('start','stop','status','run','autostart','noautostart')][string]$Action = 'status', [switch]$NoMouse, [int]$IntervalSeconds = 30)
 
 $pidFile = Join-Path $env:TEMP 'keep-awake.pid'
 $localDir = Join-Path $env:LOCALAPPDATA 'KeepAwake'
@@ -14,10 +14,10 @@ if (Test-Path $pidFile) {
 switch ($Action) {
     'start' {
         if ($proc) { 'Already on'; break }
-        $p = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList "-NoProfile -File `"$PSCommandPath`" run"
+        $p = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList "-NoProfile -File `"$PSCommandPath`" run -IntervalSeconds $IntervalSeconds$(if ($NoMouse) { ' -NoMouse' })"
         Set-Content $pidFile $p.Id
         Start-Sleep -Seconds 2
-        if ($p.HasExited) { 'Failed to start' } else { 'Keep-awake ON' }
+        if ($p.HasExited) { 'Failed to start' } else { $(if ($NoMouse) { 'Keep-awake ON' } else { 'Keep-awake + mouse nudge ON' }) }
     }
     'stop' {
         if ($proc) { $proc | Stop-Process -Force }
@@ -49,6 +49,32 @@ switch ($Action) {
         $api = Add-Type -Name Power -Namespace KeepAwake -PassThru -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);'
         # ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED
         [void]$api::SetThreadExecutionState([uint32]2147483651)
-        while ($true) { Start-Sleep -Seconds 60 }
+        if (-not $NoMouse) {
+            Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class MouseNudge {
+    [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential)] struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO i);
+    public static double IdleSeconds() {
+        var i = new LASTINPUTINFO(); i.cbSize = (uint)Marshal.SizeOf(i);
+        GetLastInputInfo(ref i);
+        return ((uint)Environment.TickCount - i.dwTime) / 1000.0;
+    }
+    public static void Nudge() {
+        POINT p; GetCursorPos(out p);
+        SetCursorPos(p.X + 1, p.Y);
+        SetCursorPos(p.X, p.Y);
+    }
+}
+'@
+        }
+        while ($true) {
+            Start-Sleep -Seconds $IntervalSeconds
+            if (-not $NoMouse -and [MouseNudge]::IdleSeconds() -ge $IntervalSeconds) { [MouseNudge]::Nudge() }
+        }
     }
 }

@@ -14,7 +14,7 @@ The same idea comes in three forms. Pick **one**.
 
 - **Lock your screen when you step away** (`Windows + L`). A PC that is kept awake may not lock itself.
 - **On a work computer, follow your IT policy.** These tools use standard Windows and browser features. They do not get around an enforced screen lock, and you should not try to.
-- **Keep-awake is not an activity simulator.** It does not move the mouse or press keys, so apps such as Microsoft Teams can still show you as Away. The separate [move-mouse script](#move-mouse-script) does nudge the pointer.
+- **The PowerShell script also nudges the mouse.** While you are idle it moves the pointer 1 pixel and back (every 30 s) so apps such as Microsoft Teams are less likely to show you as Away. Add `-NoMouse` to turn that off. The extension and API only block sleep. Nothing here presses keys, plays video or controls what is on screen.
 - **It does not control what is on screen.** It will not play, resume or advance videos.
 - Closing the lid, choosing **Sleep** yourself or a flat battery will still put the PC to sleep.
 
@@ -22,8 +22,7 @@ The same idea comes in three forms. Pick **one**.
 
 ```
 Keep-Awake/
-├── keep-awake.ps1       # PowerShell version
-├── move-mouse.ps1       # Mouse nudger (separate tool)
+├── keep-awake.ps1       # PowerShell version (keep-awake + mouse nudge)
 ├── keep-awake/          # Edge / Chrome extension
 │   ├── manifest.json
 │   └── background.js
@@ -46,7 +45,9 @@ cd Keep-Awake
 Starts a hidden PowerShell process that holds a keep-awake request until you stop it.
 
 ```powershell
-.\keep-awake.ps1 start     # turn on
+.\keep-awake.ps1 start     # turn on (keep-awake + mouse nudge)
+.\keep-awake.ps1 start -NoMouse                # keep-awake only
+.\keep-awake.ps1 start -IntervalSeconds 60     # nudge interval (default 30)
 .\keep-awake.ps1 status    # prints ON or OFF
 .\keep-awake.ps1 stop      # turn off
 .\keep-awake.ps1 autostart     # also start it at every Windows sign-in
@@ -195,18 +196,3 @@ The script and the API call the Windows function `SetThreadExecutionState` with 
 - Browser extension: not yet tested.
 - FastAPI service: not yet tested.
 - None of the three has been confirmed over a full idle timeout.
-
----
-
-## Move-mouse script
-
-A separate personal tool. Every 30 seconds (configurable), if you have been idle that long, it moves the pointer 1 pixel and back.
-
-```powershell
-.\move-mouse.ps1 start                        # turn on
-.\move-mouse.ps1 start -IntervalSeconds 60    # custom interval
-.\move-mouse.ps1 status                       # ON or OFF
-.\move-mouse.ps1 stop                         # turn off
-```
-
-It is independent of `keep-awake.ps1`; run both if you want no sleep and pointer activity. Use it only where your IT policy allows.
