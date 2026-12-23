@@ -4,7 +4,7 @@
 param(
     [ValidateSet('start','stop','status','run','autostart','noautostart')][string]$Action = 'status',
     [ValidateSet('both','awake','mouse')][string]$Target = 'both',
-    [int]$IntervalSeconds = 30
+    [int]$IntervalSeconds = 10
 )
 
 $localDir = Join-Path $env:LOCALAPPDATA 'KeepAwake'
@@ -51,7 +51,7 @@ switch ($Action) {
         Copy-Item $PSCommandPath $localScript -Force
         $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $log = Join-Path $localDir 'autostart.log'
-        $cmd = "`"$psExe`" -NoProfile -WindowStyle Hidden -Command `"Add-Content '$log' ((Get-Date -Format s) + ' sign-in start: ' + (& '$localScript' start 2>&1))`""
+        $cmd = "`"$psExe`" -NoProfile -WindowStyle Hidden -Command `"Add-Content '$log' ((Get-Date -Format s) + ' sign-in start: ' + (& '$localScript' start -IntervalSeconds $IntervalSeconds 2>&1))`""
         Set-ItemProperty -Path $runKey -Name $runName -Value $cmd
         Remove-Item $shortcut -ErrorAction SilentlyContinue   # replaced by the Run entry; avoids a double start
         'Autostart at sign-in ENABLED'

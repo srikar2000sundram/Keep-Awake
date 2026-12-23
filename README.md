@@ -14,7 +14,7 @@ The same idea comes in three forms. Pick **one**.
 
 - **Lock your screen when you step away** (`Windows + L`). A PC that is kept awake may not lock itself.
 - **On a work computer, follow your IT policy.** These tools use standard Windows and browser features. They do not get around an enforced screen lock, and you should not try to.
-- **The PowerShell script also nudges the mouse.** While you are idle it moves the pointer 1 pixel and back (every 30 s) so apps such as Microsoft Teams are less likely to show you as Away. Use `stop mouse` / `start mouse` to control it separately. The extension and API only block sleep. Nothing here presses keys, plays video or controls what is on screen.
+- **The PowerShell script also nudges the mouse.** While you are idle it moves the pointer 1 pixel and back (every 10 s by default). The move is instant, so you will not see it, and it is done with `SetCursorPos`, which Windows may not count as real input. Apps such as Microsoft Teams may therefore still show you as Away. Use `stop mouse` / `start mouse` to control it separately. The extension and API only block sleep. Nothing here presses keys, plays video or controls what is on screen.
 - **It does not control what is on screen.** It will not play, resume or advance videos.
 - Closing the lid, choosing **Sleep** yourself or a flat battery will still put the PC to sleep.
 
@@ -23,6 +23,7 @@ The same idea comes in three forms. Pick **one**.
 ```
 Keep-Awake/
 ├── keep-awake.ps1       # PowerShell version (keep-awake + mouse nudge)
+├── tests/test-keep-awake.ps1  # tests for the PowerShell version
 ├── keep-awake/          # Edge / Chrome extension
 │   ├── manifest.json
 │   └── background.js
@@ -53,7 +54,8 @@ Starts a hidden PowerShell process that holds a keep-awake request until you sto
 .\keep-awake.ps1 stop awake
 .\keep-awake.ps1 start mouse        # only nudge the mouse
 .\keep-awake.ps1 stop mouse
-.\keep-awake.ps1 start -IntervalSeconds 60   # nudge interval (default 30)
+.\keep-awake.ps1 start -IntervalSeconds 60   # nudge interval in seconds (default 10)
+.\keep-awake.ps1 autostart -IntervalSeconds 60   # sign-in start uses that interval too
 
 .\keep-awake.ps1 autostart          # start both at every Windows sign-in
 .\keep-awake.ps1 noautostart        # stop doing that
@@ -68,6 +70,14 @@ Running it with no argument is the same as `status`.
 | `stop` | `Keep-awake: OFF`, `Move-mouse: OFF` |
 
 You can close the terminal after `start`; the background process keeps running. It ends when you run `stop`, sign out or restart. Process IDs are stored in `%TEMP%\keep-awake.pid` and `%TEMP%\move-mouse.pid`.
+
+### Tests
+
+```powershell
+.\tests\test-keep-awake.ps1
+```
+
+Checks start, stop and status for both targets together and separately, double starts, stale PID files and that the pointer really is nudged (and stops being nudged). It runs in a sandbox, so your real running keep-awake and move-mouse are not touched. Leave the mouse alone for about 10 seconds while it runs. The `powercfg` check needs an admin shell and is skipped otherwise. Autostart is not tested because it edits the registry.
 
 ### Start at sign-in
 
@@ -201,3 +211,7 @@ The script and the API call the Windows function `SetThreadExecutionState` with 
 - Browser extension: not yet tested.
 - FastAPI service: not yet tested.
 - None of the three has been confirmed over a full idle timeout.
+
+---
+
+**This is just an experiment.** It is a personal project for learning and trying things out, not a finished or guaranteed tool. Use it only where your IT policy allows.
