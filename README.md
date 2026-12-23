@@ -48,6 +48,8 @@ Starts a hidden PowerShell process that holds a keep-awake request until you sto
 .\keep-awake.ps1 start     # turn on
 .\keep-awake.ps1 status    # prints ON or OFF
 .\keep-awake.ps1 stop      # turn off
+.\keep-awake.ps1 autostart     # also start it at every Windows sign-in
+.\keep-awake.ps1 noautostart   # stop starting it at sign-in
 ```
 
 Running it with no argument is the same as `status`.
@@ -59,6 +61,15 @@ Running it with no argument is the same as `status`.
 | `stop` | `Keep-awake OFF` |
 
 You can close the terminal after `start`; the background process keeps running. It ends when you run `stop`, sign out or restart. Its process ID is stored in `%TEMP%\keep-awake.pid`.
+
+### Start at sign-in
+
+`autostart` copies the script to `%LOCALAPPDATA%\KeepAwake\` (so it still works before a synced folder such as OneDrive is ready) and adds a `KeepAwake` entry to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. At each sign-in Windows runs `start`, and the result is logged to `%LOCALAPPDATA%\KeepAwake\autostart.log`.
+
+- It starts at **sign-in**, not before, so the PC can still sleep at the sign-in screen.
+- `stop` ends the current run only; it comes back at the next sign-in. Use `noautostart` to remove the entry.
+- Re-run `autostart` after you change the script, to refresh the local copy.
+- If it does not start after a sign-in, check `autostart.log`. No new line means Windows (or security software) did not run the entry, and you can still use `start` by hand. Do not work around a company policy that blocks it.
 
 **If PowerShell says that running scripts is disabled**, your execution policy is blocking it. On your own PC you can allow local scripts for your account:
 
@@ -179,6 +190,7 @@ The script and the API call the Windows function `SetThreadExecutionState` with 
 ## Testing status
 
 - PowerShell script: `start` and `status` have been run on Windows 11. `stop` has not been tested.
+- Autostart: the registered `Run` command was launched by hand and started keep-awake. It has not yet been confirmed across a real restart. Earlier attempts using a scheduled task and a Startup-folder shortcut did not start at sign-in on the author's managed laptop.
 - Browser extension: not yet tested.
 - FastAPI service: not yet tested.
 - None of the three has been confirmed over a full idle timeout.
