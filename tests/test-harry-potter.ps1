@@ -1,10 +1,10 @@
-# Tests for keep-awake.ps1 (awake + mouse targets). Plain PowerShell, no Pester needed.
-#   .\tests\test-keep-awake.ps1
+# Tests for harry-potter.ps1 (harry = keep-awake, hermione = move-mouse). Plain PowerShell, no Pester needed.
+#   .\tests\test-harry-potter.ps1
 # Runs in a sandbox: TEMP is redirected for this test process, so the pid files are separate and your
 # real running keep-awake / move-mouse are NOT touched. Autostart is not tested (it edits the registry).
 # The mouse test needs the mouse left alone for ~10 s (the script only nudges while you are idle).
 
-$script = Join-Path (Split-Path $PSScriptRoot -Parent) 'keep-awake.ps1'
+$script = Join-Path (Split-Path $PSScriptRoot -Parent) 'harry-potter.ps1'
 $sandbox = Join-Path ([IO.Path]::GetTempPath()) ("ka-test-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory $sandbox | Out-Null
 $realTemp = $env:TEMP
@@ -40,78 +40,78 @@ public static class CursorWatch {
 
 try {
     "== status / basic =="
-    Assert 'status with nothing running: both OFF' ((Ka status) -match 'Keep-awake: OFF' -and (Ka status) -match 'Move-mouse: OFF')
-    Assert 'no argument behaves like status' ((Ka) -match 'Keep-awake: OFF')
+    Assert 'status with nothing running: both OFF' ((Ka status) -match 'Harry: OFF' -and (Ka status) -match 'Hermione: OFF')
+    Assert 'no argument behaves like status' ((Ka) -match 'Harry: OFF')
     Assert 'invalid action is rejected' ((Ka bogus) -match 'ValidateSet|does not belong')
     Assert 'invalid target is rejected' ((Ka start nothing) -match 'ValidateSet|does not belong')
 
-    "== keep-awake (awake) =="
-    $o = Ka start awake
-    $a = PidOf 'keep-awake.pid'
-    Assert 'start awake reports ON' ($o -match 'Keep-awake: ON')
+    "== harry (keep-awake) =="
+    $o = Ka start harry
+    $a = PidOf 'harry-potter.pid'
+    Assert 'start awake reports ON' ($o -match 'Harry: ON')
     Assert 'awake process is alive and has a pid file' (Alive $a)
-    Assert 'awake start does not start the mouse' (-not (Test-Path (Join-Path $sandbox 'move-mouse.pid')))
-    Assert 'start awake again says already on, same pid' ((Ka start awake) -match 'already on' -and (PidOf 'keep-awake.pid') -eq $a)
-    Assert 'status awake: ON' ((Ka status awake) -match 'Keep-awake: ON')
+    Assert 'awake start does not start the mouse' (-not (Test-Path (Join-Path $sandbox 'hermione-granger.pid')))
+    Assert 'start awake again says already on, same pid' ((Ka start harry) -match 'already on' -and (PidOf 'harry-potter.pid') -eq $a)
+    Assert 'status awake: ON' ((Ka status harry) -match 'Harry: ON')
     $req = powercfg /requests 2>&1 | Out-String
     if ($req -match 'administrator|permissions') { Skip 'OS shows an active power request (powercfg)' 'needs an admin shell' }
     else { Assert 'OS shows an active power request (powercfg)' ($req -match 'powershell') }
     Start-Sleep -Seconds 3
     Assert 'awake process still alive after 3 s' (Alive $a)
-    $o = Ka stop awake
+    $o = Ka stop harry
     Start-Sleep -Milliseconds 500
-    Assert 'stop awake reports OFF' ($o -match 'Keep-awake: OFF')
-    Assert 'awake process is gone and pid file removed' ((-not (Alive $a)) -and -not (Test-Path (Join-Path $sandbox 'keep-awake.pid')))
-    Assert 'stop awake when already off is harmless' ((Ka stop awake) -match 'Keep-awake: OFF')
+    Assert 'stop awake reports OFF' ($o -match 'Harry: OFF')
+    Assert 'awake process is gone and pid file removed' ((-not (Alive $a)) -and -not (Test-Path (Join-Path $sandbox 'harry-potter.pid')))
+    Assert 'stop awake when already off is harmless' ((Ka stop harry) -match 'Harry: OFF')
 
-    "== move-mouse (mouse) =="
-    $o = Ka start mouse -IntervalSeconds 2
-    $m = PidOf 'move-mouse.pid'
-    Assert 'start mouse reports ON' ($o -match 'Move-mouse: ON')
+    "== hermione (move-mouse) =="
+    $o = Ka start hermione -IntervalSeconds 2
+    $m = PidOf 'hermione-granger.pid'
+    Assert 'start mouse reports ON' ($o -match 'Hermione: ON')
     Assert 'mouse process is alive and has a pid file' (Alive $m)
-    Assert 'mouse start does not start keep-awake' (-not (Test-Path (Join-Path $sandbox 'keep-awake.pid')))
-    Assert 'start mouse again says already on' ((Ka start mouse) -match 'already on')
+    Assert 'mouse start does not start keep-awake' (-not (Test-Path (Join-Path $sandbox 'harry-potter.pid')))
+    Assert 'start mouse again says already on' ((Ka start hermione) -match 'already on')
     "  ... leave the mouse alone for 10 s ..."
     # Sandbox nudges every 2 s => several in 10 s. Your real move-mouse (30 s) can add at most one, so require 2+.
     $n = [CursorWatch]::CountMoves(10000)
     if ($n -ge 2) { Assert "idle pointer is nudged repeatedly ($n nudges seen in 10 s)" $true }
     else { Skip 'idle pointer is nudged' "only $n nudge(s) seen: the mouse was used during the test or nudges were too quick to catch; re-run hands-off" }
-    $o = Ka stop mouse
+    $o = Ka stop hermione
     Start-Sleep -Milliseconds 500
-    Assert 'stop mouse reports OFF' ($o -match 'Move-mouse: OFF')
-    Assert 'mouse process is gone and pid file removed' ((-not (Alive $m)) -and -not (Test-Path (Join-Path $sandbox 'move-mouse.pid')))
+    Assert 'stop mouse reports OFF' ($o -match 'Hermione: OFF')
+    Assert 'mouse process is gone and pid file removed' ((-not (Alive $m)) -and -not (Test-Path (Join-Path $sandbox 'hermione-granger.pid')))
     # Your real move-mouse (if running) may nudge once in this window; the stopped sandbox one must not.
     $realMouse = $false
-    $rp = Join-Path $realTemp 'move-mouse.pid'
+    $rp = Join-Path $realTemp 'hermione-granger.pid'
     if (Test-Path $rp) { $realMouse = [bool](Get-Process -Id (Get-Content $rp) -ErrorAction SilentlyContinue) }
     $n = [CursorWatch]::CountMoves(6000)
     Assert "pointer stops being nudged after stop ($n seen)" ($n -le $(if ($realMouse) { 1 } else { 0 }))
 
     "== both together =="
     $o = Ka start
-    Assert 'start (no target) starts both' ($o -match 'Keep-awake: ON' -and $o -match 'Move-mouse: ON')
-    $a = PidOf 'keep-awake.pid'; $m = PidOf 'move-mouse.pid'
+    Assert 'start (no target) starts both' ($o -match 'Harry: ON' -and $o -match 'Hermione: ON')
+    $a = PidOf 'harry-potter.pid'; $m = PidOf 'hermione-granger.pid'
     Assert 'both processes alive, different pids' ((Alive $a) -and (Alive $m) -and $a -ne $m)
-    $o = Ka stop mouse
+    $o = Ka stop hermione
     Assert 'stopping only mouse leaves keep-awake running' ((Alive $a) -and -not (Alive $m))
     $o = Ka status
-    Assert 'status shows awake ON, mouse OFF' ($o -match 'Keep-awake: ON' -and $o -match 'Move-mouse: OFF')
-    Ka start mouse | Out-Null
-    $m = PidOf 'move-mouse.pid'
-    Ka stop awake | Out-Null
+    Assert 'status shows awake ON, mouse OFF' ($o -match 'Harry: ON' -and $o -match 'Hermione: OFF')
+    Ka start hermione | Out-Null
+    $m = PidOf 'hermione-granger.pid'
+    Ka stop harry | Out-Null
     Assert 'stopping only awake leaves the mouse running' ((Alive $m) -and -not (Alive $a))
-    Ka start awake | Out-Null
+    Ka start harry | Out-Null
     $o = Ka stop
     Start-Sleep -Milliseconds 500
-    Assert 'stop (no target) stops both' ($o -match 'Keep-awake: OFF' -and $o -match 'Move-mouse: OFF' -and -not (Alive (PidOf 'keep-awake.pid')) -and -not (Alive $m))
-    Assert 'status after stop: both OFF' ((Ka status) -match 'Keep-awake: OFF' -and (Ka status) -match 'Move-mouse: OFF')
+    Assert 'stop (no target) stops both' ($o -match 'Harry: OFF' -and $o -match 'Hermione: OFF' -and -not (Alive (PidOf 'harry-potter.pid')) -and -not (Alive $m))
+    Assert 'status after stop: both OFF' ((Ka status) -match 'Harry: OFF' -and (Ka status) -match 'Hermione: OFF')
 
     "== stale pid file =="
-    Set-Content (Join-Path $sandbox 'keep-awake.pid') 999999
-    Assert 'stale pid file is treated as OFF' ((Ka status awake) -match 'Keep-awake: OFF')
-    $o = Ka start awake
-    Assert 'start works over a stale pid file' ($o -match 'Keep-awake: ON')
-    Ka stop awake | Out-Null
+    Set-Content (Join-Path $sandbox 'harry-potter.pid') 999999
+    Assert 'stale pid file is treated as OFF' ((Ka status harry) -match 'Harry: OFF')
+    $o = Ka start harry
+    Assert 'start works over a stale pid file' ($o -match 'Harry: ON')
+    Ka stop harry | Out-Null
 }
 finally {
     Ka stop | Out-Null

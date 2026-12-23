@@ -14,7 +14,7 @@ The same idea comes in three forms. Pick **one**.
 
 - **Lock your screen when you step away** (`Windows + L`). A PC that is kept awake may not lock itself.
 - **On a work computer, follow your IT policy.** These tools use standard Windows and browser features. They do not get around an enforced screen lock, and you should not try to.
-- **The PowerShell script also nudges the mouse.** While you are idle it moves the pointer 1 pixel and back (every 10 s by default). The move is instant, so you will not see it, and it is done with `SetCursorPos`, which Windows may not count as real input. Apps such as Microsoft Teams may therefore still show you as Away. Use `stop mouse` / `start mouse` to control it separately. The extension and API only block sleep. Nothing here presses keys, plays video or controls what is on screen.
+- **The PowerShell script also nudges the mouse.** While you are idle it glides the pointer 20 pixels and back (every 10 s by default), and stops if you touch the mouse. The move is done with `SetCursorPos`, which Windows may not count as real input. Apps such as Microsoft Teams may therefore still show you as Away. Use `stop hermione` / `start hermione` to control it separately. The extension and API only block sleep. Nothing here presses keys, plays video or controls what is on screen.
 - **It does not control what is on screen.** It will not play, resume or advance videos.
 - Closing the lid, choosing **Sleep** yourself or a flat battery will still put the PC to sleep.
 
@@ -22,8 +22,8 @@ The same idea comes in three forms. Pick **one**.
 
 ```
 Keep-Awake/
-├── keep-awake.ps1       # PowerShell version (keep-awake + mouse nudge)
-├── tests/test-keep-awake.ps1  # tests for the PowerShell version
+├── harry-potter.ps1       # PowerShell version (keep-awake + mouse nudge)
+├── tests/test-harry-potter.ps1  # tests for the PowerShell version
 ├── keep-awake/          # Edge / Chrome extension
 │   ├── manifest.json
 │   └── background.js
@@ -43,38 +43,38 @@ cd Keep-Awake
 
 ## Option 1: PowerShell script
 
-Starts a hidden PowerShell process that holds a keep-awake request until you stop it.
+The script has two targets: `harry` (keep-awake: blocks sleep and screen off) and `hermione` (move-mouse: nudges the pointer while idle). Each runs as its own hidden PowerShell process until you stop it.
 
 ```powershell
-.\keep-awake.ps1 start              # turn on both (keep-awake + mouse nudge)
-.\keep-awake.ps1 stop               # turn off both
-.\keep-awake.ps1 status             # Keep-awake: ON/OFF, Move-mouse: ON/OFF
+.\harry-potter.ps1 start              # turn on both (keep-awake + mouse nudge)
+.\harry-potter.ps1 stop               # turn off both
+.\harry-potter.ps1 status             # Harry: ON/OFF, Hermione: ON/OFF
 
-.\keep-awake.ps1 start awake        # only block sleep
-.\keep-awake.ps1 stop awake
-.\keep-awake.ps1 start mouse        # only nudge the mouse
-.\keep-awake.ps1 stop mouse
-.\keep-awake.ps1 start -IntervalSeconds 60   # nudge interval in seconds (default 10)
-.\keep-awake.ps1 autostart -IntervalSeconds 60   # sign-in start uses that interval too
+.\harry-potter.ps1 start harry        # only block sleep
+.\harry-potter.ps1 stop harry
+.\harry-potter.ps1 start hermione        # only nudge the mouse
+.\harry-potter.ps1 stop hermione
+.\harry-potter.ps1 start -IntervalSeconds 60   # nudge interval in seconds (default 10)
+.\harry-potter.ps1 autostart -IntervalSeconds 60   # sign-in start uses that interval too
 
-.\keep-awake.ps1 autostart          # start both at every Windows sign-in
-.\keep-awake.ps1 noautostart        # stop doing that
+.\harry-potter.ps1 autostart          # start both at every Windows sign-in
+.\harry-potter.ps1 noautostart        # stop doing that
 ```
 
 Running it with no argument is the same as `status`.
 
 | Command | Possible output |
 |---|---|
-| `start` | `Keep-awake: ON`, `Move-mouse: ON`, `already on` or `failed to start` (one line per target) |
-| `status` | `Keep-awake: ON/OFF`, `Move-mouse: ON/OFF` |
-| `stop` | `Keep-awake: OFF`, `Move-mouse: OFF` |
+| `start` | `Harry: ON`, `Hermione: ON`, `already on` or `failed to start` (one line per target) |
+| `status` | `Harry: ON/OFF`, `Hermione: ON/OFF` |
+| `stop` | `Harry: OFF`, `Hermione: OFF` |
 
-You can close the terminal after `start`; the background process keeps running. It ends when you run `stop`, sign out or restart. Process IDs are stored in `%TEMP%\keep-awake.pid` and `%TEMP%\move-mouse.pid`.
+You can close the terminal after `start`; the background process keeps running. It ends when you run `stop`, sign out or restart. Process IDs are stored in `%TEMP%\harry-potter.pid` and `%TEMP%\hermione-granger.pid`.
 
 ### Tests
 
 ```powershell
-.\tests\test-keep-awake.ps1
+.\tests\test-harry-potter.ps1
 ```
 
 Checks start, stop and status for both targets together and separately, double starts, stale PID files and that the pointer really is nudged (and stops being nudged). It runs in a sandbox, so your real running keep-awake and move-mouse are not touched. Leave the mouse alone for about 10 seconds while it runs. The `powercfg` check needs an admin shell and is skipped otherwise. Autostart is not tested because it edits the registry.
@@ -92,7 +92,7 @@ Checks start, stop and status for both targets together and separately, double s
 
 ```powershell
 Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-Unblock-File .\keep-awake.ps1   # only needed if you downloaded the file
+Unblock-File .\harry-potter.ps1   # only needed if you downloaded the file
 ```
 
 On a managed PC, ask your IT team instead.
@@ -196,7 +196,7 @@ The PowerShell or Python process should be listed under `DISPLAY` and `SYSTEM`.
 |---|---|
 | Screen still locks | Your organisation may enforce a lock. This is expected; do not work around it. |
 | Still awake after turning it off | Another option may also be on. Turn off each one you started. |
-| `Failed to start` | Run `.\keep-awake.ps1 run` to see the error, then press `Ctrl+C`. |
+| `Failed to start` | Run `.\harry-potter.ps1 run` to see the error, then press `Ctrl+C`. |
 | `No module named fastapi` | Run the install step, and start the service with the `.venv` Python. |
 | Port 8000 is in use | Use another port, for example `--port 8001`, and change the URLs to match. |
 
